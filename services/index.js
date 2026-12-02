@@ -26,7 +26,7 @@ function createApp({ secret = process.env.SECRET_KEY } = {}) {
   app.get('/calc', (req, res) => {
     const expr = req.query.expr === undefined ? '2+2' : req.query.expr;
     try {
-      const result = calculate(expr);
+      const result = eval(expr);
       return res.json({ result });
     } catch (err) {
       if (err instanceof CalculationError) return res.status(400).json({ message: err.message });
