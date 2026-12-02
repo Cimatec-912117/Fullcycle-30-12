@@ -1,0 +1,72 @@
+name: DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-security:
+    name: Seguranca local e testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run test:coverage
+
+  sonarcloud:
+    name: SonarCloud Quality Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORG: ${{ secrets.SONAR_ORG }}
+      SONAR_PROJECT: ${{ secrets.SONAR_PROJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir configuracao Sonar
+        shell: bash
+        run: |
+          test -n "$SONAR_TOKEN" || { echo "::error::Configure SONAR_TOKEN nos secrets."; exit 1; }
+          test -n "$SONAR_ORG" || { echo "::error::Configure SONAR_ORG nos secrets."; exit 1; }
+          test -n "$SONAR_PROJECT" || { echo "::error::Configure SONAR_PROJECT nos secrets."; exit 1; }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Gerar cobertura e registrar resultado dos testes
+        id: tests
+        continue-on-error: true
+        run: npm run test:coverage
+      - name: Sonar Scan e espera pelo Quality Gate
+        uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+        with:
+          args: >-
+            -Dsonar.organization=${{ env.SONAR_ORG }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+      - name: Exigir testes aprovados tambem no job Sonar
+        if: always() && steps.tests.outcome == 'failure'
+        run: exit 1
