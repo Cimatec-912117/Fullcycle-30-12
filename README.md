@@ -37,23 +37,32 @@ O Sonar usa `services` e `src` como aplicação, `tests` como testes e
 devem ser cadastrados nos repository secrets; nenhum valor dessas credenciais é
 incluído no código. Ausência de configuração faz o job Sonar falhar explicitamente.
 
-Para bloquear merge, uma regra de proteção/ruleset deve exigir os dois checks:
+Uma regra de proteção foi criada para `main`, exigindo PR, atualização com a base,
+aplicação também a administradores e os dois checks:
 `Seguranca local e testes` e `SonarCloud Quality Gate`. Um arquivo YAML sozinho não
-configura essa regra. A opção de análise automática do Sonar deve ficar desativada
+configura essa regra. A opção de análise automática do Sonar ficou desativada
 ao usar análise por CI.
 
-O resultado do Sonar depende de análise executada, perfil e Quality Gate configurados.
-Um alerta de execução dinâmica pode ser tratado como Security Hotspot e exigir revisão;
-não se presume que qualquer ocorrência de eval cause reprovação automática. O bloqueio
-local no-eval é independente e não deve ser apresentado como um resultado do Sonar.
+Organização: `cimatec-912117`. Projeto: `Cimatec-912117_Fullcycle-30-12`.
+Painel: https://sonarcloud.io/dashboard?id=Cimatec-912117_Fullcycle-30-12&pullRequest=1
+Os três secrets foram cadastrados; o token foi inserido pelo responsável na interface
+do GitHub e não integra o repositório nem o relatório.
 
 ## Demonstração antes e depois
 
-A branch `feature/multivulns` contém a introdução deliberada de execução dinâmica
-em `/calc`. A branch `fix/remove-eval` restaura o parser. A versão vulnerável deve
+A PR https://github.com/Cimatec-912117/Fullcycle-30-12/pull/1 registra a introdução
+deliberada de execução dinâmica em `/calc` e sua correção posterior na mesma branch.
+O commit `3c821f4` introduz `eval`; `8c26660` dispara a análise após a configuração;
+`0e0405f` restaura o parser. A versão vulnerável deve
 servir à análise estática e à comparação, sem publicação ou uso como serviço real.
 Não foram introduzidas SQL Injection ou XSS; o defeito demonstrado é execução dinâmica.
 
-Antes da integração na nuvem, os resultados locais não são um Quality Gate remoto.
-A URL da pull request, os logs do Actions e os prints do Sonar devem ser conferidos
-após a autenticação e configuração da conta pelo responsável.
+A execução #3 foi reprovada pelos dois jobs:
+https://github.com/Cimatec-912117/Fullcycle-30-12/actions/runs/46797191189
+O Sonar identificou `jssecurity:S5334` (BLOCKER) e `javascript:S1523` (CRITICAL)
+em `services/index.js:29`. O Quality Gate retornou ERROR por segurança E,
+quando exigia A. O ESLint também rejeitou `eval` independentemente do Sonar.
+A execução #2 da base segura foi aprovada:
+https://github.com/Cimatec-912117/Fullcycle-30-12/actions/runs/46797051162
+Os checks da PR mostram a nova análise da correção. O histórico preserva a falha
+para comparação, sem mesclar a versão insegura na branch principal.
